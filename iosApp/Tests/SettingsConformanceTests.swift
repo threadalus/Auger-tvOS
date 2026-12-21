@@ -520,31 +520,14 @@ final class SettingsConformanceTests: XCTestCase {
     func testTheVendoredManifestCoversTheGeneratedBindings() throws {
         let manifest = try loadManifest()
 
-        // The bindings are generated from this manifest, so every key must
-        // resolve against it with the same persistence. A key in one and not the
-        // other means the two files were vendored from different server commits
-        // — the exact drift the revision check cannot catch, because a revision
-        // only moves on a manifest PR and both copies would still read 1.
-        for key in SettingKey.remote {
-            guard let definition = manifest.lookup(key.rawValue) else {
-                XCTFail("\(key.rawValue) is not in the vendored manifest")
-                continue
-            }
-            XCTAssertTrue(
-                definition.isRemote,
-                "\(key.rawValue) is remote in the bindings but not in the manifest"
-            )
-        }
-        for key in SettingKey.clientLocal {
-            guard let definition = manifest.lookup(key.rawValue) else {
-                XCTFail("\(key.rawValue) is not in the vendored manifest")
-                continue
-            }
-            XCTAssertFalse(
-                definition.isRemote,
-                "\(key.rawValue) is client_local in the bindings but remote in the manifest"
-            )
-        }
+        XCTAssertEqual(
+            Set(SettingKey.remote.map(\.rawValue)),
+            Set(manifest.definitions.filter(\.isRemote).map(\.key))
+        )
+        XCTAssertEqual(
+            Set(SettingKey.clientLocal.map(\.rawValue)),
+            Set(manifest.definitions.filter { $0.persistence == "client_local" }.map(\.key))
+        )
         XCTAssertEqual(
             manifest.definitions.count,
             SettingKey.allCases.count,
