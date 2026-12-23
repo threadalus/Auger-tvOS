@@ -75,6 +75,8 @@ extension SettingKey {
             return 33
         case .uiCardUnstartedEpisodeCounts:
             return 34
+        case .uiCustomCardOverlays:
+            return 38
         case .catalogMetadataLanguage, .downloadsDefaultQuality, .downloadsKeepWatched,
              .downloadsWifiOnly, .navShowAudiobooks, .playbackAudioLanguage,
              .playbackAutoPlayNext, .playbackAutoPlayNextPreview, .playbackAutoSkipCredits,
