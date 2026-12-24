@@ -149,6 +149,8 @@ public enum SettingKey: String, CaseIterable, Sendable {
     case uiCardQuickActionsEnabled = "ui.card_quick_actions_enabled"
     /// Episode counts on unstarted shows
     case uiCardUnstartedEpisodeCounts = "ui.card_unstarted_episode_counts"
+    /// Custom poster badges
+    case uiCustomCardOverlays = "ui.custom_card_overlays"
     /// Custom CSS
     case uiCustomCss = "ui.custom_css"
     /// Custom theme variables
@@ -190,7 +192,7 @@ public enum SettingKey: String, CaseIterable, Sendable {
 }
 
 public extension SettingKey {
-    static let revision = 34
+    static let revision = 38
 
     /// Keys the server stores. The rest never leave the device.
     static let remote: [SettingKey] = [
@@ -247,6 +249,7 @@ public extension SettingKey {
         .uiCardQuickActions,
         .uiCardQuickActionsEnabled,
         .uiCardUnstartedEpisodeCounts,
+        .uiCustomCardOverlays,
         .uiCustomCss,
         .uiCustomThemeVars,
         .uiDateFormat,
@@ -288,6 +291,17 @@ public extension SettingKey {
         .uiCustomCss,
         .uiCustomThemeVars,
         .uiTheme,
+    ]
+
+    /// Keys whose value names something on one server (a library, section,
+    /// collection or uploaded image). Never carry one to another server.
+    static let serverLocal: Set<SettingKey> = [
+        .navShortcuts,
+        .uiCardOverlays,
+        .uiCustomCardOverlays,
+        .uiDisabledLibraryIds,
+        .uiLibraryOrder,
+        .uiSidebarPins,
     ]
 }
 
@@ -468,7 +482,7 @@ public enum SettingPresentationMetadata {
         ),
         .playbackAudioLanguage: SettingPresentation(
             suggestedOptions: "playback_audio_languages",
-            unsetLabel: "No preference"
+            unsetLabel: "Original language"
         ),
         .playbackSubtitleLanguage: SettingPresentation(
             suggestedOptions: "playback_subtitle_languages",
