@@ -14,10 +14,10 @@ vendored manifest's revision, and the generated SettingKey.revision stop
 agreeing, which is the whole point of carrying the pair rather than the
 fixture alone.
 
-conformance.json commit=459379d1623ed0c6bb9ac4b139caca42d34b65b2
-manifest.json    commit=459379d1623ed0c6bb9ac4b139caca42d34b65b2
-copied from      commit=459379d1623ed0c6bb9ac4b139caca42d34b65b2
-generated with   commit=459379d1623ed0c6bb9ac4b139caca42d34b65b2 (cmd/settingsgen -lang swift)
+conformance.json commit=946a44ec20af8070da4f06bc89079b3a520a9cbb
+manifest.json    commit=946a44ec20af8070da4f06bc89079b3a520a9cbb
+copied from      commit=946a44ec20af8070da4f06bc89079b3a520a9cbb
+generated with   commit=946a44ec20af8070da4f06bc89079b3a520a9cbb (cmd/settingsgen -lang swift)
 
 Revision 38 adds ui.custom_card_overlays (nullable object, profile scope,
 default null), which the Apple apps don't read yet. Revision 37 changed the
