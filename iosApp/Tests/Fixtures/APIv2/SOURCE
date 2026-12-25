@@ -1,8 +1,8 @@
 Source: silo-server contracts/api/v2/fixtures (plus contracts/api/v2/fixtures.schema.json)
-Server ref: 459379d1623ed0c6bb9ac4b139caca42d34b65b2
-Server commit: 459379d1623ed0c6bb9ac4b139caca42d34b65b2 (2026-12-24)
+Server ref: 946a44ec20af8070da4f06bc89079b3a520a9cbb
+Server commit: 946a44ec20af8070da4f06bc89079b3a520a9cbb (2026-12-25)
 
-Written by scripts/sync-apiv2-fixtures.sh 459379d1623ed0c6bb9ac4b139caca42d34b65b2. Every vendored byte is read
+Written by scripts/sync-apiv2-fixtures.sh 946a44ec20af8070da4f06bc89079b3a520a9cbb. Every vendored byte is read
 with git show <commit>:<path> from the server repository, never from a
 working tree. Do not hand-edit the vendored files; re-run the script at a
 new server commit instead, then cd iosApp && xcodegen generate.
