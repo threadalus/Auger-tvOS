@@ -2249,6 +2249,10 @@ class PlayerViewModel {
         currentWatchDetail.map { SiloMediaType.isEpisode($0.type) } ?? false
     }
 
+    #if os(tvOS)
+    var nextUpWatchedItem: WatchDetail? { currentWatchDetail }
+    #endif
+
     var nextUpCarouselItems: [PlayerOnDeckItem] {
         let hiddenIds = Set([lastLoadRequest?.contentId, nextUpEpisode?.contentId].compactMap { $0 })
         return nextUpOnDeckItems.filter { !hiddenIds.contains($0.contentId) }
