@@ -419,9 +419,13 @@ def transform(path: Path, original: str) -> str:
             new_value = replace_mixed_local_network(value, path)
             if new_value != value:
                 replacements.append((value_start, value_end, json.dumps(new_value, ensure_ascii=False)))
-    for value_start, value_end, replacement in sorted(replacements, reverse=True):
-        original = original[:value_start] + replacement + original[value_end:]
-    return original
+    # Join once: rebuilding the 40 MB catalog for each replacement took CI seven minutes.
+    pieces = []
+    cursor = 0
+    for value_start, value_end, replacement in sorted(replacements):
+        pieces += original[cursor:value_start], replacement
+        cursor = value_end
+    return "".join(pieces) + original[cursor:]
 
 
 def raw_plist_value(path: Path, key: str) -> str | None:
