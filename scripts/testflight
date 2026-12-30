@@ -1,0 +1,61 @@
+#!/bin/bash
+# Builds Auger for Apple TV on this Mac and uploads it to TestFlight for internal testers.
+# Usage: scripts/testflight [--no-upload]. See docs/release/testflight.md.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+destination="upload"
+case "${1:-}" in
+  "") ;;
+  --no-upload) destination="export" ;;
+  *) echo "Usage: scripts/testflight [--no-upload]" >&2; exit 64 ;;
+esac
+
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "Commit or remove local changes first, so the build matches a commit." >&2
+  exit 1
+fi
+git fetch -q origin main
+if [[ "$destination" == upload && "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]]; then
+  echo "Upload from an up-to-date main." >&2
+  exit 1
+fi
+
+# shellcheck source=/dev/null
+[[ -f ~/.appstoreconnect/env ]] && source ~/.appstoreconnect/env
+key=(
+  -allowProvisioningUpdates
+  -authenticationKeyPath "${APP_STORE_CONNECT_KEY_PATH:?}"
+  -authenticationKeyID "${APP_STORE_CONNECT_KEY_ID:?}"
+  -authenticationKeyIssuerID "${APP_STORE_CONNECT_ISSUER_ID:?}"
+)
+team="$(security find-identity -v -p codesigning | sed -n 's/.*"Apple Distribution: .*(\([A-Z0-9]*\))"$/\1/p' | sort -u)"
+if [[ ! "$team" =~ ^[A-Z0-9]{10}$ ]]; then
+  echo "Expected one Apple Distribution certificate in the keychain." >&2
+  exit 1
+fi
+build="$(git rev-list --count HEAD)" # rises with every commit on main
+
+out="${AUGER_TESTFLIGHT_DIR:-build/testflight}"
+mkdir -p "$out"
+cat > "$out/ExportOptions.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>method</key><string>app-store-connect</string>
+  <key>destination</key><string>$destination</string>
+  <key>teamID</key><string>$team</string>
+  <key>testFlightInternalTestingOnly</key><true/>
+  <key>manageAppVersionAndBuildNumber</key><false/>
+</dict></plist>
+PLIST
+
+(cd iosApp && xcodegen generate --quiet)
+xcodebuild archive -quiet -project iosApp/Silo.xcodeproj -scheme SiloTV -destination generic/platform=tvOS \
+  -archivePath "$out/Auger.xcarchive" -derivedDataPath "$out/DerivedData" \
+  -skipMacroValidation -skipPackagePluginValidation -onlyUsePackageVersionsFromResolvedFile \
+  "${key[@]}" DEVELOPMENT_TEAM="$team" CURRENT_PROJECT_VERSION="$build"
+python3 scripts/ci/validate-subtitle-packaging.py "$out"/Auger.xcarchive/Products/Applications/*.app
+xcodebuild -exportArchive -archivePath "$out/Auger.xcarchive" -exportPath "$out/export" \
+  -exportOptionsPlist "$out/ExportOptions.plist" "${key[@]}"
+echo "Build $build: $destination finished."
