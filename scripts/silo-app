@@ -18,7 +18,7 @@ import uuid
 from pathlib import Path
 
 PROTOCOL = 1
-BUNDLE = "org.siloserver.silo"
+BUNDLE = "com.metisary.auger"
 FOLDER = "Library/Caches/SiloAgent"
 SCOPES = ["profile_device", "profile_client", "profile", "account"]
 SCREENS = [
