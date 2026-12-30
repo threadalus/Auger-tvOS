@@ -1,6 +1,10 @@
 #if !os(macOS)
 import SwiftUI
 
+#if os(tvOS)
+typealias PlayerNextUpScreen = TVNextUpPage
+#else
+
 private let playerNextUpMainScrollTarget = "player-next-up-main"
 private let playerNextUpOnDeckScrollTarget = "player-next-up-on-deck"
 
@@ -884,7 +888,9 @@ private struct AutoPlayToggleButtonBody: View {
     }
 }
 
-private struct CountdownRing: View {
+#endif
+
+struct CountdownRing: View {
     let seconds: Int
     let totalSeconds: Int
 

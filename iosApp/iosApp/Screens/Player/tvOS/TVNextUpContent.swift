@@ -27,13 +27,15 @@ struct TVNextUpContent: Equatable {
         artworkID = owner
         // A shuffle can change the pick while the previous artwork is loading.
         let art = detail?.contentId == owner ? detail : nil
-        let item = owner == itemID ? art : (fallbackDetail?.contentId == itemID ? fallbackDetail : nil)
+        let fallback = fallbackDetail?.contentId == itemID ? fallbackDetail : nil
+        let item = owner == itemID ? art : fallback
         let episode = next?.isEpisode ?? player.nextUpFinishedItemIsEpisode
         let state = next?.watchState ?? EpisodeWatchState(watched?.userData)
         let hideItem = episode && spoilers.hidesImage(for: state, isEpisodeStill: item?.backdropIsEpisodeStill)
         let seriesArt = seriesID == nil ? nil : art?.backdropUrl
         let still = next?.hidesArtwork(using: spoilers) == true ? nil : next?.stillUrl
-        backdrop = seriesArt ?? item?.seriesBackdropUrl ?? (hideItem ? nil : item?.backdropUrl) ?? still
+        let sources = [seriesArt, item?.seriesBackdropUrl, hideItem ? nil : item?.backdropUrl, still]
+        backdrop = sources.compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
         fallbackID = !loading && seriesID != nil && backdrop == nil ? itemID : nil
         deck = player.nextUpCarouselItems
 
@@ -41,7 +43,8 @@ struct TVNextUpContent: Equatable {
             let line = next.episodeLabel.map { code in
                 next.shownTitle.map { EpisodeCardCaption.titled(code: code, title: $0, locale: locale) } ?? code
             }
-            if let series = next.seriesTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !series.isEmpty {
+            let seriesName = next.seriesTitle ?? (seriesID == nil ? nil : art?.title)
+            if let series = seriesName?.trimmingCharacters(in: .whitespacesAndNewlines), !series.isEmpty {
                 heading = series
                 episodeLine = line
                 logo = art?.logoUrl
@@ -62,7 +65,9 @@ struct TVNextUpContent: Equatable {
         if let message = player.shuffleActionError {
             error = message
         } else if let failure = player.nextUpStartError {
-            error = AppLanguage.string(player.shuffleState == nil ? .upNextStartFailedWithError(failure) : .upNextStartPickFailed, locale: locale)
+            let message: LocalizedStringResource = player.shuffleState == nil
+                ? .upNextStartFailedWithError(failure) : .upNextStartPickFailed
+            error = AppLanguage.string(message, locale: locale)
         } else if player.nextUpLookupError != nil {
             error = AppLanguage.string(.upNextLookupFailedAlone, locale: locale)
         } else if !loading && next == nil && player.shuffleState != nil {
