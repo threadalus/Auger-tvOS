@@ -55,6 +55,8 @@ jobs:
         run: bash scripts/ci/check-string-localized.sh
       - name: Test the catalog text guard
         run: python3 scripts/ci/check-catalog-text.test.py
+      - name: Test Auger catalog branding
+        run: python3 scripts/ci/brand-catalog.test.py
       - name: Block hardcoded text in paths that use the catalog
         run: python3 scripts/ci/check-catalog-text.py
       # The committed catalog must be exactly what the pinned silo-translations
@@ -68,5 +70,6 @@ jobs:
               echo "::notice::.silo-translations pins a local build ($version); check it with scripts/sync-translations --local <checkout> (docs/i18n.md)." ;;
             *)
               scripts/sync-translations
+              python3 -I scripts/brand-catalog
               git diff --exit-code -- iosApp/iosApp/Localizable.xcstrings iosApp/InfoPlist .silo-translations .silo-translations-files ;;
           esac
