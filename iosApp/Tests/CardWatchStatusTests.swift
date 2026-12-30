@@ -52,6 +52,19 @@ final class CardWatchStatusTests: XCTestCase {
         }
     }
 
+    #if os(tvOS)
+    /// The card redraws only when it differs, and the server's offer arrives
+    /// after the card is on screen.
+    func testEpisodeCardRedrawsWhenCatchMeUpBecomesAvailable() throws {
+        let json = #"{"content_id":"episode-1","season_number":1,"episode_number":1,"title":"Pilot"}"#
+        let episode = try HTTPClient.makeJSONDecoder().decode(EpisodeListItem.self, from: Data(json.utf8))
+        let before = TVEpisodeCard(episode: episode, spoilers: .off, onSelect: { _ in })
+        var after = before
+        after.catchMeUp = {}
+        XCTAssertFalse(before == after)
+    }
+    #endif
+
     func testDetailEpisodeWatchedCheckUsesEmeraldAtPhysicalTopRight() throws {
         let episodeJSON = #"{"content_id":"episode-1","season_number":1,"episode_number":1,"title":"Pilot","runtime":42,"user_data":{"played":true}}"#
         let episode = try HTTPClient.makeJSONDecoder().decode(EpisodeListItem.self, from: Data(episodeJSON.utf8))
