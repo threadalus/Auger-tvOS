@@ -32,6 +32,8 @@ struct PlayerSurfaceLayout<Surface: View, Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(iOS)
     @Environment(\.playerTabletopLayout) private var tabletopLayout
+    #elseif os(tvOS)
+    @Environment(\.layoutDirection) private var layoutDirection
     #endif
 
     var body: some View {
@@ -49,6 +51,11 @@ struct PlayerSurfaceLayout<Surface: View, Content: View>: View {
                         // expansion must not load, seek, bind a second host, or resume.
                         surface()
                             .frame(width: frame.width, height: frame.height)
+                            #if os(tvOS)
+                            .clipShape(RoundedRectangle(cornerRadius: isPreview ? 20 : 0, style: .circular))
+                            // The anchor is in screen coordinates. Position measures from the leading edge.
+                            .position(x: layoutDirection == .rightToLeft ? proxy.size.width - frame.midX : frame.midX, y: frame.midY)
+                            #else
                             .clipShape(RoundedRectangle(cornerRadius: isPreview ? 8 : 0))
                             .overlay {
                                 RoundedRectangle(cornerRadius: isPreview ? 8 : 0)
@@ -56,6 +63,7 @@ struct PlayerSurfaceLayout<Surface: View, Content: View>: View {
                             }
                             .shadow(color: .black.opacity(isPreview ? 0.55 : 0), radius: isPreview ? 34 : 0, y: isPreview ? 18 : 0)
                             .position(x: frame.midX, y: frame.midY)
+                            #endif
                             // Respect the original ScrollView's clipping even though
                             // the video itself is a persistent sibling of that view.
                             .mask {
