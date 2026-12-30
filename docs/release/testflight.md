@@ -11,6 +11,8 @@ You need:
 - an App Store Connect API key, with `APP_STORE_CONNECT_KEY_ID`,
   `APP_STORE_CONNECT_ISSUER_ID` and `APP_STORE_CONNECT_KEY_PATH` set in the
   environment or in `~/.appstoreconnect/env`
+- the app group `group.com.metisary.auger`, assigned to `com.metisary.auger` and
+  `com.metisary.auger.topshelf` at developer.apple.com (Xcode cannot assign it here)
 - an App Store Connect app record for `com.metisary.auger` with tvOS enabled
 
 Run the `SiloTV` tests, then from an up-to-date `main`:
