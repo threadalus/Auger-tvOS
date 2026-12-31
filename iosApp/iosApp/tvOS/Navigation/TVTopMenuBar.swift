@@ -1229,6 +1229,7 @@ private struct TVDropdownBoundaryMoveHandler: ViewModifier {
 private enum TVProfileAction: Hashable {
     case history
     case requests
+    case notifications
     case watchParty
     case settings
     /// Switch Profile or Add Profile (`ProfileMenuRow`).
@@ -1263,6 +1264,8 @@ struct TVProfileDropdown: View {
     let onPanelFocusChanged: (Bool) -> Void
     /// Whether the server offers Requests (`RequestsFeatureStore`).
     let showsRequests: Bool
+    /// The unread count, or nil when the server keeps no inbox (`NotificationInbox`).
+    let unreadNotifications: Int?
     /// Whether Watch Party is on and the server supports it (`WatchPartyEntry`).
     let showsWatchParty: Bool
     /// Switch Profile, Add Profile, or no row, by the open account's profile
@@ -1272,6 +1275,7 @@ struct TVProfileDropdown: View {
     let onAddProfile: () -> Void
     let onHistory: () -> Void
     let onRequests: () -> Void
+    let onNotifications: () -> Void
     let onWatchParty: () -> Void
     let onSettings: () -> Void
     let onChangeAccount: () -> Void
@@ -1292,6 +1296,10 @@ struct TVProfileDropdown: View {
             if showsRequests {
                 dropdownButton(.menuRequests, systemImage: "paperplane.fill", action: onRequests)
                     .focused(focus, equals: .requests)
+            }
+            if let unreadNotifications {
+                dropdownButton(.Auger.inboxTitle, systemImage: "bell.fill", count: unreadNotifications, action: onNotifications)
+                    .focused(focus, equals: .notifications)
             }
             if showsWatchParty {
                 dropdownButton(
@@ -1470,6 +1478,7 @@ private struct TVDropdownLanding<Action: Hashable>: ViewModifier {
 private func dropdownButton(
     _ title: LocalizedStringResource,
     systemImage: String,
+    count: Int = 0,
     isDestructive: Bool = false,
     action: @escaping () -> Void
 ) -> some View {
@@ -1484,6 +1493,12 @@ private func dropdownButton(
                 .lineLimit(1)
 
             Spacer(minLength: 0)
+
+            if count > 0 {
+                Text(count, format: .number)
+                    .font(.system(size: SiloTheme.Skyline.dropdownRowTextSize, weight: .semibold))
+                    .monospacedDigit()
+            }
         }
     }
     .buttonStyle(TVDropdownButtonStyle(isDestructive: isDestructive))

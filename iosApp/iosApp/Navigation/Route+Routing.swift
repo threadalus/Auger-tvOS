@@ -50,6 +50,8 @@ extension Route {
         #if os(tvOS)
         case .notInterested:
             return "notInterested"
+        case .notifications:
+            return "notifications"
         #endif
         case .changeAccount:
             return "changeAccount"

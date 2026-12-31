@@ -654,6 +654,30 @@ actor SiloAPI {
         return offered
     }
 
+    #if os(tvOS)
+    // --- Notifications inbox (`NotificationInbox`) ---
+
+    func offersNotificationInbox() async throws -> Bool {
+        try await apiV2Client.offersNotificationInbox(auth: detailReadAuth())
+    }
+
+    func unreadNotificationCount() async throws -> Int {
+        try await apiV2Client.unreadNotificationCount(auth: detailReadAuth())
+    }
+
+    func notificationInboxPage(cursor: String?) async throws -> InboxNotificationPage {
+        try await apiV2Client.notificationInboxPage(cursor: cursor, auth: detailReadAuth())
+    }
+
+    func markNotificationRead(id: String) async throws {
+        try await apiV2Client.markNotificationRead(id: id, auth: mutationAuth())
+    }
+
+    func markNotificationsRead(through: String) async throws {
+        try await apiV2Client.markNotificationsRead(through: through, auth: mutationAuth())
+    }
+    #endif
+
     /// The acting profile's whole favorites, watchlist or Not interested
     /// list, read page by page. The screens filter it locally by media type.
     func personalList(_ kind: APIv2PersonalListKind) async throws -> CatalogResponse {

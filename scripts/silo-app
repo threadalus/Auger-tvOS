@@ -23,7 +23,7 @@ FOLDER = "Library/Caches/SiloAgent"
 SCOPES = ["profile_device", "profile_client", "profile", "account"]
 SCREENS = [
     "home", "recommendations", "calendar", "library", "search", "settings", "item", "person", "collection",
-    "collections", "favorites", "watchlist", "history", "downloads", "requests", "accounts", "watch-party",
+    "collections", "favorites", "watchlist", "history", "downloads", "requests", "accounts", "watch-party", "notifications",
 ]
 GOALS = ["launched", "ready", "playing", "paused", "ended", "position", "skip", "stopped"]
 

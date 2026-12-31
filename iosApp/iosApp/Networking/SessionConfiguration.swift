@@ -71,6 +71,9 @@ final class SessionConfiguration {
     func leaveProfile() {
         if owner != nil { invalidate() }
         RequestsFeatureStore.shared.select(nil)
+        #if os(tvOS)
+        NotificationInbox.shared.reset()
+        #endif
     }
 
     func beginAccountSwitch() {
@@ -149,6 +152,9 @@ final class SessionConfiguration {
         if selected != owner {
             if owner != nil { invalidate() }
             owner = selected
+            #if os(tvOS)
+            NotificationInbox.shared.reset()
+            #endif
             began = .now
             let cached = selected.flatMap { SharedDefaults.shared.data(forKey: Self.key(for: $0)) }
                 .flatMap { try? JSONDecoder().decode(Layout.self, from: $0) }
