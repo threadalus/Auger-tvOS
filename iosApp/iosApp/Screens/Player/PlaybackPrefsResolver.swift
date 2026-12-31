@@ -529,7 +529,7 @@ struct SubtitleAutoResolver {
     /// (`mediatrack.IsCommentaryTrack`) matches "comment" anywhere, but a
     /// sidecar's title is often its file name, and the French "comment"
     /// ("how") starts many titles.
-    private static func titleIndicatesCommentary(_ title: String?) -> Bool {
+    static func titleIndicatesCommentary(_ title: String?) -> Bool {
         guard let title else { return false }
         return title.lowercased().range(of: #"(^|[^a-z0-9])comment[a-z]"#, options: .regularExpression) != nil
     }

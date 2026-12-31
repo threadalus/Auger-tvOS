@@ -439,7 +439,8 @@ enum DetailPlaybackFormatting {
         _ sig: SubtitleTrackSignature,
         in tracks: [SubtitleTrack]
     ) -> SubtitleTrack? {
-        var best: (SubtitleTrack, Int)?
+        let sigCommentary = SubtitleAutoResolver.titleIndicatesCommentary(sig.label)
+        var best: (track: SubtitleTrack, rank: (Int, Int))?
         // Every row is a candidate, external ones included, exactly as the
         // player's `SubtitleAutoResolver.bestSignatureMatch` scores them.
         for track in tracks {
@@ -475,11 +476,13 @@ enum DetailPlaybackFormatting {
             // Forced/HI/codec equality alone is meaningless (`false ==
             // false` holds for nearly every track); require a language or
             // label hit so a weak "match" can't override Auto.
-            if strongSignal, score > (best?.1 ?? 0) {
-                best = (track, score)
+            let isCommentary = SubtitleAutoResolver.titleIndicatesCommentary(track.title ?? track.embeddedTitle)
+            let rank = (isCommentary == sigCommentary ? 1 : 0, score)
+            if strongSignal, best.map({ rank > $0.rank }) ?? true {
+                best = (track, rank)
             }
         }
-        return best?.0
+        return best?.track
     }
 
     /// Preview the track the player's `SubtitleAutoResolver` would auto-select
