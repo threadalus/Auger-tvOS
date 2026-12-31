@@ -54,7 +54,7 @@ final class NotificationInboxTests: XCTestCase {
         let inbox = try await inbox(stub, unread: 2)
         XCTAssertEqual(inbox.unreadCount, 2)
         stub.sequence(path: list, [page([row("a"), row("b", read: true)], next: "c2")])
-        await inbox.load()
+        await inbox.open()
         stub.sequence(path: list, [page([row("b", read: true), row("c")])])
         await inbox.loadMore()
         await inbox.loadMore()
@@ -70,7 +70,7 @@ final class NotificationInboxTests: XCTestCase {
         let stub = APIv2TestStub()
         let inbox = try await inbox(stub, unread: 1)
         stub.reply(path: list, page([row("a", profile: "profile-two")]))
-        await inbox.load()
+        await inbox.open()
         XCTAssertNil(inbox.items)
         XCTAssertNotNil(inbox.error)
     }
@@ -79,7 +79,7 @@ final class NotificationInboxTests: XCTestCase {
         let stub = APIv2TestStub()
         let inbox = try await inbox(stub, unread: 1)
         stub.reply(path: list, page([row("a")]))
-        await inbox.load()
+        await inbox.open()
         let item = try XCTUnwrap(inbox.items?.first)
         stub.reply(path: list + "/a/read", .json(204, ""))
         stub.reply(path: count, .json(200, #"{"count":0}"#))
@@ -90,7 +90,7 @@ final class NotificationInboxTests: XCTestCase {
         XCTAssertEqual(stub.requests.filter { $0.path == list + "/a/read" }.map(\.method), ["POST"])
 
         // A list written before the change landed still says unread.
-        await inbox.load()
+        await inbox.open()
         XCTAssertNotNil(inbox.items?.first?.readAt)
     }
 
@@ -98,7 +98,7 @@ final class NotificationInboxTests: XCTestCase {
         let stub = APIv2TestStub()
         let inbox = try await inbox(stub, unread: 1)
         stub.reply(path: list, page([row("a")]))
-        await inbox.load()
+        await inbox.open()
         stub.hold(path: count)
         let stale = Task { await inbox.refreshCount() }
         await stub.waitUntilHeld()
@@ -114,7 +114,7 @@ final class NotificationInboxTests: XCTestCase {
         let stub = APIv2TestStub()
         let inbox = try await inbox(stub, unread: 1)
         stub.reply(path: list, page([row("a")]))
-        await inbox.load()
+        await inbox.open()
         stub.reply(path: list + "/a/read", .json(500, #"{"status":500}"#))
         await inbox.markRead(try XCTUnwrap(inbox.items?.first))
         XCTAssertNil(inbox.items?.first?.readAt)
@@ -127,7 +127,7 @@ final class NotificationInboxTests: XCTestCase {
         let stub = APIv2TestStub()
         let inbox = try await inbox(stub, unread: 2)
         stub.reply(path: list, page([row("a"), row("b")], cutoff: "cut-9"))
-        await inbox.load()
+        await inbox.open()
         XCTAssertTrue(inbox.canMarkAllRead)
         stub.reply(path: readAll, .json(204, ""))
         stub.reply(path: count, .json(200, #"{"count":1}"#))
@@ -139,11 +139,62 @@ final class NotificationInboxTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: sent), ["through": "cut-9"])
     }
 
+    /// Later pages end at the same cutoff, and a newer notification must not
+    /// bring back a button that would send the same cutoff again.
+    func testMarkAllReadCoversLaterPagesAndIsSentOnce() async throws {
+        let stub = APIv2TestStub()
+        let inbox = try await inbox(stub, unread: 2)
+        stub.sequence(path: list, [page([row("a")], next: "c2"), page([row("b")])])
+        await inbox.open()
+        stub.reply(path: readAll, .json(204, ""))
+        stub.reply(path: count, .json(200, #"{"count":1}"#))
+        await inbox.markAllRead()
+        await inbox.loadMore()
+        await inbox.markAllRead()
+        XCTAssertEqual(inbox.items?.map { $0.readAt != nil }, [true, true])
+        XCTAssertFalse(inbox.canMarkAllRead)
+        XCTAssertEqual(stub.requests.filter { $0.path == readAll }.count, 1)
+    }
+
+    func testAFailedMarkAllReadCanBeTriedAgain() async throws {
+        let stub = APIv2TestStub()
+        let inbox = try await inbox(stub, unread: 1)
+        stub.reply(path: list, page([row("a")]))
+        await inbox.open()
+        stub.reply(path: readAll, .json(500, #"{"status":500}"#))
+        await inbox.markAllRead()
+        XCTAssertNotNil(inbox.markAllError)
+        XCTAssertNil(inbox.items?.first?.readAt)
+        XCTAssertTrue(inbox.canMarkAllRead)
+        stub.reply(path: readAll, .json(204, ""))
+        await inbox.markAllRead()
+        XCTAssertNil(inbox.markAllError)
+        XCTAssertNotNil(inbox.items?.first?.readAt)
+    }
+
+    /// Opening the page again while a page is on its way drops that page and
+    /// leaves paging working.
+    func testOpeningAgainDropsAPageUnderWay() async throws {
+        let stub = APIv2TestStub()
+        let inbox = try await inbox(stub, unread: 0)
+        stub.reply(path: list, page([row("a")], next: "c2"))
+        await inbox.open()
+        stub.hold(path: list)
+        stub.sequence(path: list, [page([row("old")]), page([row("a")], next: "c3"), page([row("new")])])
+        let late = Task { await inbox.loadMore() }
+        await stub.waitUntilHeld()
+        await inbox.open()
+        stub.release()
+        await late.value
+        await inbox.loadMore()
+        XCTAssertEqual(inbox.items?.map(\.id), ["a", "new"])
+    }
+
     func testAnotherProfileStartsEmpty() async throws {
         let stub = APIv2TestStub()
         let inbox = try await inbox(stub, unread: 3)
         stub.reply(path: list, page([row("a")]))
-        await inbox.load()
+        await inbox.open()
         inbox.reset()
         XCTAssertNil(inbox.items)
         XCTAssertEqual(inbox.unreadCount, 0)
@@ -164,9 +215,17 @@ final class NotificationInboxTests: XCTestCase {
             previous?.makeKeyAndVisible()
         }
         let deadline = ContinuousClock.now + .seconds(5)
-        while (TVFocusSystemProbe.focusedItemFrame()?.height ?? 0) < 108, ContinuousClock.now < deadline {
+        func isOnFirstRow() -> Bool {
+            guard let frame = TVFocusSystemProbe.focusedItemFrame() else { return false }
+            return frame.height > 108 && frame.minY < 260
+        }
+        while !isOnFirstRow(), ContinuousClock.now < deadline {
+            // The app under test can take the key window back, and focus with it.
+            if !window.isKeyWindow { window.makeKeyAndVisible() }
             try await Task.sleep(for: .milliseconds(20))
         }
+        // And it stays there.
+        try await Task.sleep(for: .milliseconds(300))
         let frame = try XCTUnwrap(TVFocusSystemProbe.focusedItemFrame())
         XCTAssertGreaterThan(frame.height, 108, "focus is on a row, not on Mark all read")
         XCTAssertLessThan(frame.minY, 260, "it is the first row")

@@ -14,7 +14,7 @@ final class NotificationInbox {
     private(set) var unreadCount = 0
     /// Nil until the first read lands.
     private(set) var items: [InboxNotification]?
-    /// Why the first read failed. A later read that fails keeps the rows.
+    /// Why the read failed.
     private(set) var error: ErrorState?
     private(set) var isLoadingMore = false
     private(set) var moreFailed = false
@@ -27,9 +27,14 @@ final class NotificationInbox {
     }
 
     @ObservationIgnored private var nextCursor: String?
-    @ObservationIgnored private var readCutoff: String?
+    /// What Mark all read covers: this list and its later pages, nothing newer.
+    /// Nil once it has been used.
+    private var readCutoff: String?
     /// Read here, whatever a list the server wrote before that still says.
     @ObservationIgnored private var readIds: Set<String> = []
+    /// Mark all read went through for this list.
+    @ObservationIgnored private var allRead = false
+    @ObservationIgnored private var isLoading = false
     @ObservationIgnored private var pendingWrites = 0
     /// A reply that a newer read, a write or another profile overtook is dropped.
     @ObservationIgnored private var owner = 0
@@ -39,20 +44,27 @@ final class NotificationInbox {
 
     init(api: SiloAPI) { self.api = api }
 
+    /// The session has another owner, or none.
     func reset() {
         owner += 1
-        loads += 1
         isAvailable = false
         unreadCount = 0
+        readIds = []
+        pendingWrites = 0
+        clearList()
+    }
+
+    private func clearList() {
+        loads += 1
         items = nil
         error = nil
+        isLoading = false
         isLoadingMore = false
         moreFailed = false
         markAllError = nil
         nextCursor = nil
         readCutoff = nil
-        readIds = []
-        pendingWrites = 0
+        allRead = false
     }
 
     func checkAvailability() async {
@@ -77,26 +89,27 @@ final class NotificationInbox {
         unreadCount = count
     }
 
-    func load() async {
-        loads += 1
+    /// Reads the list from the top. Every visit to the page starts here.
+    func open() async {
+        clearList()
+        isLoading = true
         let load = loads
-        error = nil
         do {
             let page = try await api.notificationInboxPage(cursor: nil)
             guard load == loads else { return }
             items = shown(page.items)
             nextCursor = page.page.hasMore ? page.page.nextCursor : nil
             readCutoff = page.readCutoff
-            isLoadingMore = false
-            moreFailed = false
         } catch {
-            if load == loads, items == nil, !(error is CancellationError) { self.error = ErrorState(error) }
+            guard load == loads else { return }
+            if !(error is CancellationError) { self.error = ErrorState(error) }
         }
+        isLoading = false
         await refreshCount()
     }
 
     func loadMore() async {
-        guard let cursor = nextCursor, !isLoadingMore else { return }
+        guard let cursor = nextCursor, !isLoadingMore, !isLoading else { return }
         let load = loads
         isLoadingMore = true
         moreFailed = false
@@ -114,43 +127,59 @@ final class NotificationInbox {
     }
 
     func markRead(_ item: InboxNotification) async {
-        guard let index = items?.firstIndex(where: { $0.id == item.id }), items?[index].readAt == nil else { return }
-        items?[index].readAt = .now
+        guard setRead(item.id, .now) else { return }
         readIds.insert(item.id)
         unreadCount = max(0, unreadCount - 1)
         await write { try await api.markNotificationRead(id: item.id) } failed: { _ in
-            // The server may have saved it all the same, so ask.
             readIds.remove(item.id)
-            await load()
+            guard !allRead else { return }
+            setRead(item.id, nil)
+            unreadCount += 1
         }
     }
 
     func markAllRead() async {
         guard let cutoff = readCutoff, canMarkAllRead else { return }
+        // Taken at once, so a second press sends nothing.
+        readCutoff = nil
         markAllError = nil
+        let load = loads
         await write {
             try await api.markNotificationsRead(through: cutoff)
         } saved: {
-            for index in (items ?? []).indices where items?[index].readAt == nil { items?[index].readAt = .now }
-            readIds.formUnion((items ?? []).map(\.id))
+            // Of a list read since, only the server knows which rows it covers.
+            guard load == loads else { return }
+            allRead = true
             unreadCount = 0
+            items = items.map(shown)
         } failed: { error in
+            guard load == loads else { return }
+            readCutoff = cutoff
             markAllError = ErrorState(error)
-            await load()
         }
+    }
+
+    @discardableResult
+    private func setRead(_ id: String, _ date: Date?) -> Bool {
+        guard let index = items?.firstIndex(where: { $0.id == id }), (items?[index].readAt == nil) == (date != nil) else {
+            return false
+        }
+        items?[index].readAt = date
+        return true
     }
 
     private func shown(_ rows: [InboxNotification]) -> [InboxNotification] {
         rows.map { row in
             var row = row
-            if readIds.contains(row.id), row.readAt == nil { row.readAt = .now }
+            // Pages that follow Mark all read are part of what it covered.
+            if row.readAt == nil, allRead || readIds.contains(row.id) { row.readAt = .now }
             return row
         }
     }
 
     /// Runs one change, then reads the count once no other change is under way.
     private func write(
-        _ send: () async throws -> Void, saved: () -> Void = {}, failed: (Error) async -> Void
+        _ send: () async throws -> Void, saved: () -> Void = {}, failed: (Error) -> Void
     ) async {
         let owner = owner
         writes += 1
@@ -160,7 +189,7 @@ final class NotificationInbox {
         guard owner == self.owner else { return }
         writes += 1
         pendingWrites -= 1
-        if let failure { await failed(failure) } else { saved() }
+        if let failure { failed(failure) } else { saved() }
         await refreshCount()
     }
 }

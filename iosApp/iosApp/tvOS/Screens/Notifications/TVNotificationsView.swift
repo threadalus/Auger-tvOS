@@ -11,6 +11,9 @@ import SwiftUI
 struct TVNotificationsView: View {
     var inbox = NotificationInbox.shared
     @FocusState private var focused: Target?
+    /// Where the list is entered: the row used last, the newest one first.
+    @State private var lastRow: String?
+    @State private var hasOpened = false
     @Environment(AppRouter.self) private var router
     @Environment(\.locale) private var locale
 
@@ -20,7 +23,7 @@ struct TVNotificationsView: View {
         VStack(alignment: .leading, spacing: 18) {
             header
             if let error = inbox.error {
-                ErrorView(state: error, onRetry: { Task { await inbox.load() } }, primaryFocusRequest: 1)
+                ErrorView(state: error, onRetry: { Task { await inbox.open() } }, primaryFocusRequest: 1)
             } else if let items = inbox.items, !items.isEmpty {
                 list(items)
             } else {
@@ -32,9 +35,19 @@ struct TVNotificationsView: View {
         .safeAreaPadding(.horizontal, SiloTheme.Skyline.safeAreaX)
         .safeAreaPadding(.top, 64)
         .background(SettingsBackdrop())
-        .task { await inbox.load() }
-        .onChange(of: inbox.items?.first?.id) { old, first in
-            if old == nil, let first { focused = .row(first) }
+        .task {
+            // Back from a title, the page keeps its rows and its place.
+            guard !hasOpened || inbox.items == nil else { return }
+            hasOpened = true
+            await inbox.open()
+        }
+        .onChange(of: inbox.canMarkAllRead) { _, can in
+            // The button is gone. Rows that still have focus keep it.
+            if !can, focused == nil || focused == .markAll, let first = inbox.items?.first { focused = .row(first.id) }
+        }
+        .task(id: inbox.items?.isEmpty == false) { await enterList() }
+        .onChange(of: focused) { _, target in
+            if case .row(let id) = target { lastRow = id }
         }
     }
 
@@ -53,11 +66,7 @@ struct TVNotificationsView: View {
             }
             Spacer(minLength: 24)
             if inbox.canMarkAllRead {
-                Button {
-                    // The button leaves once everything is read.
-                    if let first = inbox.items?.first { focused = .row(first.id) }
-                    Task { await inbox.markAllRead() }
-                } label: {
+                Button { Task { await inbox.markAllRead() } } label: {
                     Text(.Auger.inboxMarkAllRead).font(.system(size: 26, weight: .medium))
                 }
                 .buttonStyle(TVSettingsPaneRowStyle())
@@ -80,7 +89,11 @@ struct TVNotificationsView: View {
                     }
                 }
                 if inbox.moreFailed {
-                    Button { Task { await inbox.loadMore() } } label: {
+                    Button {
+                        // The button leaves while the page is read again.
+                        if let last = items.last { focused = .row(last.id) }
+                        Task { await inbox.loadMore() }
+                    } label: {
                         Text(.commonRetry).font(.system(size: 26, weight: .medium))
                     }
                     .buttonStyle(TVSettingsPaneRowStyle())
@@ -92,6 +105,21 @@ struct TVNotificationsView: View {
         .contentMargins(.horizontal, 18, for: .scrollContent)
         .scrollClipDisabled()
         .focusSection()
+        .defaultFocus($focused, entryRow, priority: .userInitiated)
+    }
+
+    private var entryRow: Target? {
+        let row = inbox.items?.first { $0.id == lastRow } ?? inbox.items?.first
+        return row.map { .row($0.id) }
+    }
+
+    /// tvOS drops a claim made while the page is still coming in, so repeat it
+    /// until something on the page has focus.
+    private func enterList() async {
+        for _ in 0..<20 where focused == nil && !Task.isCancelled {
+            focused = entryRow
+            try? await Task.sleep(for: .milliseconds(80))
+        }
     }
 
     private func placeholder(_ text: LocalizedStringResource) -> some View {

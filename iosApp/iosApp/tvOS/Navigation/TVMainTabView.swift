@@ -614,12 +614,6 @@ struct TVMainTabView: View {
                 let authority = currentLibraryAuthority
                 Task { await loadLibraries(for: authority) }
             }
-            // On launch, on a return to the app and for each profile.
-            .task(id: scenePhase == .active ? currentProfile?.id : nil) {
-                guard scenePhase == .active, currentProfile != nil,
-                      RemotePlaybackIdentityManager.shared.activeIdentity == nil else { return }
-                await NotificationInbox.shared.checkAvailability()
-            }
             .tvFocusWatchdog(
                 isActive: focusWatchdogIsActive,
                 onRepair: { attempt in repairLostFocus(attempt: attempt) }
