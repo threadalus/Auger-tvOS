@@ -94,6 +94,9 @@ enum APIv2MutationCatalog {
         .init("DELETE", "/api/v2/audio-prefs/{series_id}", .naturalIdempotent),
         .init("PUT", "/api/v2/subtitle-prefs/{series_id}", .naturalIdempotent),
         .init("DELETE", "/api/v2/subtitle-prefs/{series_id}", .naturalIdempotent),
+        // Notifications inbox
+        .init("POST", "/api/v2/notifications/{id}/read", .naturalIdempotent),
+        .init("POST", "/api/v2/notifications/read-all", .naturalIdempotent),
         // Settings values
         .init("PUT", "/api/v2/settings/values/{key}", .naturalIdempotent),
         .init("DELETE", "/api/v2/settings/values/{key}", .naturalIdempotent),

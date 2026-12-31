@@ -136,7 +136,9 @@ final class SessionConfiguration {
         owner = nil
         layout = Layout()
         RequestsFeatureStore.shared.suspend()
-        #if !os(tvOS)
+        #if os(tvOS)
+        NotificationInbox.shared.reset()
+        #else
         DownloadManager.shared.resetCapabilitySession()
         #endif
         DirectConnections.shared.accountChanged()
@@ -453,6 +455,9 @@ final class SessionConfiguration {
         // contract names: after a profile is selected and on foregrounding.
         // Nothing in this refresh waits on it.
         Task { await DirectConnections.shared.refresh(reason: overlayPhase) }
+        #if os(tvOS)
+        Task { await NotificationInbox.shared.checkAvailability() }
+        #endif
         _ = await (overlay, ai, imageSize, requests, liveTV, shuffle, ratingSources, subtitles, sectionItemLimit,
                    profile, customization, seek, titleArt, spoilers, themeMusic, appLanguage)
         #if os(iOS)

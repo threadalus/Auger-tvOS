@@ -63,6 +63,8 @@ struct RouteDestinationView<HostDestination: View>: View {
         #if os(tvOS)
         case .notInterested:
             TVNotInterestedView()
+        case .notifications:
+            TVNotificationsView()
         #endif
         case .changeAccount:
             #if os(tvOS)

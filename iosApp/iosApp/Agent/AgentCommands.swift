@@ -156,6 +156,9 @@ struct AgentCommands {
         case "requests": destination = .route(.requestsHub)
         case "accounts": destination = .route(.accounts)
         case "watch-party": destination = .route(.watchParty)
+        #if os(tvOS)
+        case "notifications": destination = .route(.notifications)
+        #endif
         default: throw AgentError("invalid_argument", "No screen \"\(screen)\". See `silo-app --help`.")
         }
 

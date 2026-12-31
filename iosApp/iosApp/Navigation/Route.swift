@@ -59,6 +59,8 @@ enum Route: Hashable {
     #if os(tvOS)
     /// Settings › General › Not Interested.
     case notInterested
+    /// Profile menu › Notifications.
+    case notifications
     #endif
     /// Change Account: every saved account, grouped by server (spec §4.1).
     case changeAccount

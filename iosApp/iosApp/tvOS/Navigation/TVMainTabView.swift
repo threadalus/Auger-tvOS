@@ -976,6 +976,7 @@ struct TVMainTabView: View {
             focusEntryRetry: panelFocusEntryRetry,
             onPanelFocusChanged: { handlePanelFocusChanged($0) },
             showsRequests: RequestsFeatureStore.shared.showsEntry,
+            unreadNotifications: NotificationInbox.shared.isAvailable ? NotificationInbox.shared.unreadCount : nil,
             showsWatchParty: WatchPartyEntry.showsMenuEntry,
             profileRow: profileMenuRow,
             onSwitchProfile: { closePanel(then: router.switchProfile) },
@@ -987,6 +988,7 @@ struct TVMainTabView: View {
             },
             onHistory: { closePanel(then: { navigateFromBar(.history) }) },
             onRequests: { closePanel(then: { navigateFromBar(.requestsHub) }) },
+            onNotifications: { closePanel(then: { navigateFromBar(.notifications) }) },
             onWatchParty: { closePanel(then: { navigateFromBar(.watchParty) }) },
             onSettings: { closePanel(then: { navigateFromBar(.settings) }) },
             onChangeAccount: { closePanel(then: showChangeAccount) },
@@ -1002,11 +1004,13 @@ struct TVMainTabView: View {
         .task(id: isActive) {
             guard isActive, RemotePlaybackIdentityManager.shared.activeIdentity == nil else { return }
             async let profiles = StartupContentPrefetcher.fetchProfiles()
+            async let unread: Void = NotificationInbox.shared.refreshCount()
             if WatchPartyEntry.isEnabled, !WatchPartyEntry.isAvailable,
                await HTTPClient.shared.waitForRequestDispatchOpen() {
                 await WatchPartySession.shared.refreshSupportIfNeeded()
             }
             _ = try? await profiles
+            await unread
         }
     }
 
