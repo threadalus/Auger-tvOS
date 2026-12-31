@@ -1043,6 +1043,33 @@ final class DetailVersionSelectionTests: XCTestCase {
         XCTAssertTrue(selectedLabel == "English (SDH) · SRT", "Expected selected subtitle label; got \(selectedLabel)")
     }
 
+    /// The viewer picked the plain English track earlier; this episode has
+    /// only SDH and a commentary, which shares more traits with that pick.
+    /// The page must preselect what the player's own resolver would restore.
+    func testASavedSubtitleNeverMovesToACommentary() {
+        let version = decodedVersions("""
+        [
+          { "file_id": 1, "subtitle_tracks": [
+            { "index": 4, "codec": "subrip", "language": "eng", "title": "SDH", "hearing_impaired": true },
+            { "index": 20, "codec": "subrip", "language": "eng", "title": "Commentary with the director" }
+          ] },
+          { "file_id": 2, "subtitle_tracks": [
+            { "index": 20, "codec": "subrip", "language": "eng", "title": "Commentary with the director" }
+          ] }
+        ]
+        """)
+        func pick(_ label: String, in version: FileVersion) -> Int? {
+            DetailPlaybackFormatting.serverPreferredSubtitleIndex(
+                version: version,
+                signature: SubtitleTrackSignature(source: "embedded", language: "eng", codec: "subrip", label: label),
+                mode: "always", showForced: false
+            )
+        }
+        XCTAssertEqual(pick("English", in: version[0]), 4)
+        XCTAssertEqual(pick("Director commentary", in: version[0]), 20)
+        XCTAssertEqual(pick("English", in: version[1]), 20, "A lone commentary is still used")
+    }
+
     func testSubtitleLabelsDoNotDuplicateTitleBasedMarkers() {
         let version = decodedVersions("""
         [
