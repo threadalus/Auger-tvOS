@@ -9,7 +9,7 @@ import SwiftUI
 /// of rows. The page opens on the newest row. Focus moves by itself only when
 /// Mark all read goes away under it.
 struct TVNotificationsView: View {
-    @State private var inbox = NotificationInbox.shared
+    var inbox = NotificationInbox.shared
     @FocusState private var focused: Target?
     @Environment(AppRouter.self) private var router
     @Environment(\.locale) private var locale

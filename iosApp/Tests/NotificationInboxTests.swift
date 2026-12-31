@@ -1,5 +1,5 @@
 #if os(tvOS)
-import Foundation
+import SwiftUI
 import XCTest
 @testable import Silo
 
@@ -148,6 +148,28 @@ final class NotificationInboxTests: XCTestCase {
         XCTAssertNil(inbox.items)
         XCTAssertEqual(inbox.unreadCount, 0)
         XCTAssertFalse(inbox.isAvailable)
+    }
+
+    func testThePageOpensOnTheNewestRow() async throws {
+        let stub = APIv2TestStub()
+        let inbox = try await inbox(stub, unread: 2)
+        stub.reply(path: list, page([row("a"), row("b"), row("c", read: true)]))
+        let previous = TVFocusSystemProbe.keyWindow
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080))
+        window.rootViewController = UIHostingController(rootView: TVNotificationsView(inbox: inbox).environment(AppRouter()))
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+            previous?.makeKeyAndVisible()
+        }
+        let deadline = ContinuousClock.now + .seconds(5)
+        while (TVFocusSystemProbe.focusedItemFrame()?.height ?? 0) < 108, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let frame = try XCTUnwrap(TVFocusSystemProbe.focusedItemFrame())
+        XCTAssertGreaterThan(frame.height, 108, "focus is on a row, not on Mark all read")
+        XCTAssertLessThan(frame.minY, 260, "it is the first row")
     }
 
     func testRowsSayWhatHappened() throws {
