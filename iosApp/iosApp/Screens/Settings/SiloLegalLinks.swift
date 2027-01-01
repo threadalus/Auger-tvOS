@@ -1,7 +1,7 @@
 import Foundation
 
 enum SiloLegalLinks {
-    static let privacyPolicy = URL(string: "https://siloserver.org/privacy")!
+    static let privacyPolicy = URL(string: "https://github.com/threadalus/Auger-tvOS/blob/main/PRIVACY.md")!
     static let repository = URL(string: "https://github.com/threadalus/Auger-tvOS")!
 
     /// The published source archive for this build. Release lanes stamp it as

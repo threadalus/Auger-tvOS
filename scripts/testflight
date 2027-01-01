@@ -1,15 +1,18 @@
 #!/bin/bash
-# Builds Auger for Apple TV on this Mac and uploads it to TestFlight for internal testers.
-# Usage: scripts/testflight [--no-upload]. See docs/release/testflight.md.
+# Builds Auger for Apple TV on this Mac and uploads it to App Store Connect.
+# Usage: scripts/testflight [--external] [--no-upload]. See docs/release/testflight.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 destination="upload"
-case "${1:-}" in
-  "") ;;
-  --no-upload) destination="export" ;;
-  *) echo "Usage: scripts/testflight [--no-upload]" >&2; exit 64 ;;
-esac
+internal_only="true"
+for option in "$@"; do
+  case "$option" in
+    --no-upload) destination="export" ;;
+    --external) internal_only="false" ;;
+    *) echo "Usage: scripts/testflight [--external] [--no-upload]" >&2; exit 64 ;;
+  esac
+done
 
 if [[ -n "$(git status --porcelain)" ]]; then
   echo "Commit or remove local changes first, so the build matches a commit." >&2
@@ -35,6 +38,14 @@ if [[ ! "$team" =~ ^[A-Z0-9]{10}$ ]]; then
   exit 1
 fi
 build="$(git rev-list --count HEAD)" # rises with every commit on main
+commit="$(git rev-parse HEAD)"
+repo="threadalus/Auger-tvOS"
+version="$(sed -n 's/^ *MARKETING_VERSION: "\(.*\)"$/\1/p' iosApp/project.yml | head -1)"
+tag="v${version:?}-beta.$build"
+source_url=""
+if [[ "$internal_only" == false ]]; then
+  source_url="https://github.com/$repo/releases/download/$tag/Silo-source-$commit.tar.gz"
+fi
 
 out="${AUGER_TESTFLIGHT_DIR:-build/testflight}"
 mkdir -p "$out"
@@ -45,7 +56,7 @@ cat > "$out/ExportOptions.plist" <<PLIST
   <key>method</key><string>app-store-connect</string>
   <key>destination</key><string>$destination</string>
   <key>teamID</key><string>$team</string>
-  <key>testFlightInternalTestingOnly</key><true/>
+  <key>testFlightInternalTestingOnly</key><$internal_only/>
   <key>manageAppVersionAndBuildNumber</key><false/>
 </dict></plist>
 PLIST
@@ -54,8 +65,15 @@ PLIST
 xcodebuild archive -quiet -project iosApp/Silo.xcodeproj -scheme SiloTV -destination generic/platform=tvOS \
   -archivePath "$out/Auger.xcarchive" -derivedDataPath "$out/DerivedData" \
   -skipMacroValidation -skipPackagePluginValidation -onlyUsePackageVersionsFromResolvedFile \
-  "${key[@]}" DEVELOPMENT_TEAM="$team" CURRENT_PROJECT_VERSION="$build"
+  "${key[@]}" DEVELOPMENT_TEAM="$team" CURRENT_PROJECT_VERSION="$build" SILO_SOURCE_URL="$source_url"
 python3 scripts/ci/validate-subtitle-packaging.py "$out"/Auger.xcarchive/Products/Applications/*.app
+if [[ -n "$source_url" && "$destination" == upload ]]; then # the source must be public before the app is
+  python3 scripts/ci/package-release-source.py "$out/source"
+  gh release view "$tag" -R "$repo" >/dev/null 2>&1 ||
+    gh release create "$tag" -R "$repo" --target "$commit" --prerelease --title "Auger $version ($build)" \
+      --notes "Source and rebuild instructions for Auger $version ($build) on Apple TV."
+  gh release upload "$tag" -R "$repo" "$out/source/Silo-source-$commit.tar.gz" --clobber
+fi
 xcodebuild -exportArchive -archivePath "$out/Auger.xcarchive" -exportPath "$out/export" \
   -exportOptionsPlist "$out/ExportOptions.plist" "${key[@]}"
 echo "Build $build: $destination finished."
